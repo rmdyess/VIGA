@@ -72,6 +72,22 @@ if __name__ == "__main__":
     print(f"[INFO] Frame range: {frame_start}..{frame_end} (total {total_frames})")
     print(f"[INFO] Will render frames: {frames_to_render}")
 
+    # ---- Bake rigid body physics ----
+    if scene.rigidbody_world is not None:
+        scene.frame_set(frame_start)
+        cache = scene.rigidbody_world.point_cache
+
+        if not cache.is_baked:
+            cache.frame_start = frame_start
+            cache.frame_end = frame_end
+
+            print("[INFO] Baking rigid body physics...")
+
+            with bpy.context.temp_override(point_cache=cache):
+                bpy.ops.ptcache.bake(bake=True)
+
+            print("[INFO] Physics baking complete.")
+
     # ---- Render (render three frames for each camera) ----
     cameras = [obj for obj in bpy.data.objects if obj.type == 'CAMERA']
     for cam in cameras:
