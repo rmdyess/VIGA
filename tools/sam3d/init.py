@@ -122,9 +122,18 @@ def initialize(args: Dict[str, object]) -> Dict[str, object]:
     try:
         _target_image = args["target_image_path"]
         _output_dir = args.get("output_dir") + "/sam_init"
-        if os.path.exists(_output_dir):
-            shutil.rmtree(_output_dir)
+
+        cache_dir = os.path.join(ROOT, "sam_init_cache")
+
         os.makedirs(_output_dir, exist_ok=True)
+
+        if os.path.isdir(cache_dir):
+            shutil.copytree(
+                cache_dir,
+                _output_dir,
+                dirs_exist_ok=True
+            )
+            log("[SAM_INIT] Loaded cached SAM3D results")
         
         # Initialize log file
         log_path = os.path.join(_output_dir, "sam_init.log")
@@ -185,6 +194,7 @@ def process_single_object(
             log(f"[SAM_INIT] GLB file already exists, skipping reconstruction: {glb_path}")
             with open(info_path, 'r') as f:
                 info = json.load(f)
+            info["glb_path"] = os.path.abspath(glb_path)
             return (True, glb_path, info, None)
 
         # Run SAM-3D reconstruction, using --info parameter to write JSON output to file instead of stdout
@@ -293,27 +303,31 @@ def reconstruct_full_scene() -> Dict[str, object]:
         # Step 1: Use SAM to get masks for all objects
         all_masks_path = os.path.join(_output_dir, "all_masks.npy")
         sam_log_path = os.path.join(_output_dir, "sam_worker.log")
-        log(f"[SAM_INIT] Step 1: Detecting all objects with SAM...")
-        log(f"[SAM_INIT] SAM worker output will be saved to: {sam_log_path}")
-        # Prepare environment variables, ensuring CONDA_PREFIX is included (inferred from Python path)
-        env = prepare_env_with_conda_prefix(_sam_env_bin)
-        with open(sam_log_path, 'w') as log_file:
-            subprocess.run(
-                [
-                    _sam_env_bin,
-                    SAM_WORKER,
-                    "--image",
-                    _target_image,
-                    "--out",
-                    all_masks_path,
-                ],
-                cwd=ROOT,
-                check=True,
-                text=True,
-                stdout=log_file,
-                stderr=subprocess.STDOUT,  # Also redirect stderr to stdout
-                env=env,  # Pass environment variables
-            )
+
+        if os.path.exists(all_masks_path):
+            log("[SAM_INIT] Using cached SAM masks")
+        else:
+            log("[SAM_INIT] Detecting all objects with SAM...")
+
+            env = prepare_env_with_conda_prefix(_sam_env_bin)
+
+            with open(sam_log_path, 'w') as log_file:
+                subprocess.run(
+                    [
+                        _sam_env_bin,
+                        SAM_WORKER,
+                        "--image",
+                        _target_image,
+                        "--out",
+                        all_masks_path,
+                    ],
+                    cwd=ROOT,
+                    check=True,
+                    text=True,
+                    stdout=log_file,
+                    stderr=subprocess.STDOUT,
+                    env=env,
+                )
 
         # Step 2: Load masks and object name mapping
         masks = np.load(all_masks_path, allow_pickle=True)
