@@ -78,7 +78,7 @@ class ServerHandle:
         self,
         tool_name: str,
         args: Optional[Dict[str, Any]] = None,
-        timeout: int = 3600
+        timeout: int = 21600
     ) -> Any:
         """Call a tool on this server.
 

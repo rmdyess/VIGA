@@ -44,8 +44,12 @@ class GeneratorAgent:
 
         # Initialize chat args
         self.init_chat_args: Dict[str, Any] = {}
+
         if 'gpt' in self.config.get("model") and not self.config.get("no_tools"):
             self.init_chat_args['parallel_tool_calls'] = False
+        
+            if self.config.get("model") == "gpt-6-luna":
+                self.init_chat_args['reasoning_effort'] = "none"
 
         # Initialize tool client
         self.tool_client = ExternalToolClient(self.config.get("generator_tools"), self.config)

@@ -43,8 +43,12 @@ class VerifierAgent:
 
         # Initialize chat args
         self.init_chat_args: Dict[str, Any] = {}
+
         if 'gpt' in self.config.get("model") and not self.config.get("no_tools"):
             self.init_chat_args['parallel_tool_calls'] = False
+
+            if self.config.get("model") == "gpt-6-luna":
+                self.init_chat_args['reasoning_effort'] = "none"
 
         # Initialize tool client
         self.tool_client = ExternalToolClient(self.config.get("verifier_tools"), self.config)
@@ -141,7 +145,24 @@ class VerifierAgent:
                 tool_call = message.tool_calls[0]
                 tool_name = tool_call.function.name
                 print(f"Call tool {tool_name}...")
-                tool_response = await self.tool_client.call_tool(tool_name, json.loads(tool_call.function.arguments))
+                
+                raw_arguments = tool_call.function.arguments
+                print(f"Raw tool arguments: {raw_arguments!r}", flush=True)
+                
+                try:
+                    tool_arguments = json.loads(raw_arguments)
+                    print("Tool arguments parsed successfully", flush=True)
+                
+                    tool_response = await self.tool_client.call_tool(
+                        tool_name, tool_arguments
+                    )
+                
+                    print(f"Tool response: {tool_response!r}", flush=True)
+                
+                except Exception:
+                    import traceback
+                    traceback.print_exc()
+                    raise
                 
             # Update and save memory
             print("Update and save memory...")
