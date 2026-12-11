@@ -163,16 +163,36 @@ def import_glb(glb_path: str, name_prefix: str = "") -> Optional[bpy.types.Objec
     if name_prefix:
         root.name = name_prefix
 
-    # Set origin for all imported MESH objects
-    mesh_count = 0
-    for obj in imported_objects:
-        if obj.type == 'MESH':
-            # Must set as active to use ops
+        # Assign semantic names to imported meshes
+        meshes = [obj for obj in imported_objects
+                  if obj.type == 'MESH']
+    
+        mesh_count = len(meshes)
+    
+        if root.type != 'MESH' and name_prefix:
+            root.name = f"{name_prefix}_root"
+    
+        for i, obj in enumerate(meshes):
+            if name_prefix:
+                obj.name = (
+                    name_prefix if mesh_count == 1
+                    else f"{name_prefix}_mesh_{i}"
+                )
+    
+            bpy.ops.object.select_all(action='DESELECT')
+            obj.select_set(True)
             bpy.context.view_layer.objects.active = obj
-            bpy.ops.object.origin_set(type='ORIGIN_GEOMETRY', center='MEDIAN')
-            mesh_count += 1
-            print(f"[INFO] Set origin for mesh: {obj.name}, location: {obj.location}")
-
+    
+            bpy.ops.object.origin_set(
+                type='ORIGIN_GEOMETRY',
+                center='MEDIAN'
+            )
+    
+            print(
+                f"[INFO] Processed mesh: {obj.name}, "
+                f"location: {obj.location}"
+            )
+    
     print(f"[INFO] Imported {len(imported_objects)} objects from {glb_path} (processed {mesh_count} meshes)")
     return root
 
