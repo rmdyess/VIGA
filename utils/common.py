@@ -1,5 +1,6 @@
 """Common utility functions for API clients, image encoding, and model response handling."""
 import base64
+from http import client
 import io
 import json
 import logging
@@ -44,12 +45,32 @@ def get_model_response(client: OpenAI, chat_args: Dict, num_candidates: int) -> 
         max_retries = 1
         while max_retries > 0:
             try:
+                if "gpt" in chat_args.get("model", "").lower():
+                    chat_args.setdefault(
+                        "safety_identifier",
+                        "personal_research_session"
+                    )
+
                 response = client.chat.completions.create(**chat_args)
                 candidate_responses.append(response)
                 break
             except Exception as e:
+                print(f"[REQUEST ID] {getattr(e, 'request_id', None)}", flush=True)
+                print(f"[API ERROR] {type(e).__name__}: {e}", flush=True)
+
+                if getattr(e, "body", None) is not None:
+                    print(f"[API BODY] {e.body}", flush=True)
+
+                print(f"[API MODEL] {chat_args.get('model')}", flush=True)
+                print(f"[API REASONING] {chat_args.get('reasoning_effort')}", flush=True)
+                print(f"[API MESSAGE COUNT] {len(chat_args.get('messages', []))}", flush=True)
+
+                if getattr(e, "status_code", None) == 400:
+                    raise
+
                 max_retries -= 1
-                time.sleep(10)
+                if max_retries > 0:
+                    time.sleep(10)
     if len(candidate_responses) == 0:
         raise Exception("Failed to get model response")
     return candidate_responses
@@ -150,6 +171,15 @@ def save_thought_process(memory: List[Dict], thought_save: str, current_round: i
         with open(filename, "w") as f:
             json.dump(memory, f, indent=4, ensure_ascii=False)
     except Exception as e:
+        if getattr(e, "status_code", None) == 400:
+            with open("failed_messages.json", "w", encoding="utf-8") as f:
+                json.dump(
+                    chat_args.get("messages", []),
+                    f,
+                    indent=4,
+                    ensure_ascii=False,
+                    default=str
+                )
         logging.error(f"Failed to save thought process: {e}")
         
 def extract_code_pieces(text: str, concat: bool = True) -> list[str]:
