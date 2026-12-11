@@ -108,6 +108,7 @@ Edit `utils/_path.py` to set your conda installation path. By default, it points
 
 ```bash
 conda activate agent
+export XFORMERS_DISABLED=1
 python runners/dynamic_scene.py --task=artist --model=gpt-6-luna --generator-tools=tools/blender/exec.py,tools/generator_base.py,tools/initialize_plan.py,tools/sam3d/init.py --prompt-setting=init
 ```
 
