@@ -71,19 +71,15 @@ wget -P utils/third_party/sam https://dl.fbaipublicfiles.com/segment_anything/sa
 VIGA requires separate environments for the agent and tools.
 
 ```bash
-conda create -n agent python=3.10 -y && conda activate agent
-pip install -r requirements/requirement_agent.txt
 
 conda create -n blender python=3.11 -y && conda activate blender
 pip install -r requirements/requirement_blender.txt
 cd utils/third_party/infinigen
 INFINIGEN_MINIMAL_INSTALL=True bash scripts/install/interactive_blender.sh # You can ignore the errors as long as you can see `utils/third_party/infinigen/blender`
 
-conda create -n sam python=3.10 -y && conda activate sam
-pip install -r requirements/requirement_sam.txt
-
-conda create -n sam3d python=3.11 -y && conda activate sam3d
-./requirements/install_sam3d.sh
+for env in agent blender sam sam3d; do
+    conda env create -f "environments/$env.yml"
+done
 ```
 
 See [Requirements](requirements/README.md) for additional options.
